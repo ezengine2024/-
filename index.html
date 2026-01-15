@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>1A2B 終極版 (附 AI 機率分析)</title>
+    <style>
+        :root {
+            --primary-color: #4a90e2;
+            --success-color: #2ecc71;
+            --bg-color: #f0f2f5;
+            --card-bg: #ffffff;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* 改為靠上對齊，因為內容變長了 */
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+            box-sizing: border-box;
+        }
+
+        .main-wrapper {
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap; /* 手機版自動換行 */
+            justify-content: center;
+            width: 100%;
+            max-width: 900px;
+        }
+
+        /* 遊戲主區塊 */
+        .game-container {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            flex: 1;
+            min-width: 300px;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        /* AI 分析區塊 */
+        .ai-container {
+            background-color: var(--card-bg);
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            flex: 1;
+            min-width: 300px;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        h1, h2 {
+            color: var(--text-color);
+            margin-top: 0;
+        }
+        
+        h2 { font-size: 1.2rem; border-bottom: 2px solid #f0f0f0; padding-bottom: 10px; }
+
+        .input-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 1rem;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            font-size: 16px;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            outline: none;
+            text-align: center;
+            letter-spacing: 2px;
+        }
+
+        input:focus { border-color: var(--primary-color); }
+
+        button {
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover { background-color: #357abd; }
+        button:disabled { background-color: #ccc; cursor: not-allowed; }
+
+        #restartBtn {
+            background-color: var(--success-color);
+            display: none;
+            width: 100%;
+            margin-top: 10px;
+        }
+
+        .message {
+            margin: 10px 0;
+            min-height: 20px;
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .history {
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+            border-top: 1px solid #eee;
+        }
+
+        .history-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px;
+            border-bottom: 1px solid #f0f0f0;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .badge {
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            background-color: #eee;
+            color: #333;
+        }
+        .badge.win { background-color: var(--success-color); color: white; }
+
+        /* AI 樣式 */
+        .stat-box {
+            background-color: #e8f4fd;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: var(--primary-color);
+            display: block;
+        }
+        .stat-label { font-size: 0.9rem; color: #666; }
+
+        .candidate-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+            flex: 1;
+            overflow-y: auto;
+            max-height: 300px;
+        }
+        .candidate-item {
+            padding: 8px;
+            border-bottom: 1px solid #eee;
+            color: #555;
+            font-family: monospace;
+            font-size: 1.1rem;
+            letter-spacing: 2px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .candidate-item:hover {
+            background-color: #f9f9f9;
+            color: var(--primary-color);
+        }
+        .candidate-hint {
+            font-size: 0.8rem;
+            color: #999;
+            text-align: center;
+            margin-top: 10px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    <!-- 左側：遊戲區 -->
+    <div class="game-container">
+        <h1>1A2B 挑戰</h1>
+        <p style="color: #666; font-size: 0.9rem;">電腦已生成 4 個數字 (0-9)</p>
+        
+        <div class="message" id="msgArea"></div>
+
+        <div class="input-group">
+            <input type="text" id="guessInput" maxlength="4" placeholder="輸入 4 個數字" autocomplete="off">
+            <button id="submitBtn">猜!</button>
+        </div>
+
+        <button id="restartBtn">再來一局</button>
+
+        <div class="history" id="historyList"></div>
+    </div>
+
+    <!-- 右側：AI 分析區 -->
+    <div class="ai-container">
+        <h2>AI 機率分析</h2>
+        
+        <div class="stat-box">
+            <span class="stat-number" id="possibilityCount">5040</span>
+            <span class="stat-label">剩餘可能性組合</span>
+        </div>
+
+        <div style="font-weight: bold; margin-bottom: 10px; color: #555;">推薦猜測 (前 10 組)：</div>
+        <ul class="candidate-list" id="candidateList">
+            <!-- JS 動態生成 -->
+        </ul>
+        <div class="candidate-hint">* 點擊數字可直接填入</div>
+    </div>
+</div>
+
+<script>
+    // --- 遊戲變數 ---
+    let secretCode = [];
+    let isGameOver = false;
+    
+    // --- AI 分析變數 ---
+    let allPossibleCodes = []; // 儲存初始的 5040 組
+    let currentCandidates = []; // 儲存篩選後的候選名單
+
+    // --- DOM 元素 ---
+    const guessInput = document.getElementById('guessInput');
+    const submitBtn = document.getElementById('submitBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const msgArea = document.getElementById('msgArea');
+    const historyList = document.getElementById('historyList');
+    const possibilityCountDisplay = document.getElementById('possibilityCount');
+    const candidateListDisplay = document.getElementById('candidateList');
+
+    // --- 初始化 ---
+    // 1. 產生所有 5040 種可能性 (只做一次)
+    function generateAllPermutations() {
+        const results = [];
+        for(let a=0; a<=9; a++) {
+            for(let b=0; b<=9; b++) {
+                if(b===a) continue;
+                for(let c=0; c<=9; c++) {
+                    if(c===a || c===b) continue;
+                    for(let d=0; d<=9; d++) {
+                        if(d===a || d===b || d===c) continue;
+                        results.push([a,b,c,d]);
+                    }
+                }
+            }
+        }
+        return results;
+    }
+    
+    // 程式啟動時先算好
+    allPossibleCodes = generateAllPermutations();
+
+    function initGame() {
+        // 隨機選一個當答案
+        secretCode = generateSecretCode();
+        
+        // 重置 AI 狀態：候選人回復到 5040 人
+        currentCandidates = [...allPossibleCodes];
+        
+        isGameOver = false;
+        guessInput.value = '';
+        guessInput.disabled = false;
+        submitBtn.disabled = false;
+        restartBtn.style.display = 'none';
+        msgArea.textContent = '';
+        msgArea.style.color = '#e74c3c';
+        historyList.innerHTML = '';
+        
+        updateAIUI(); // 更新右側面板
+        guessInput.focus();
+        
+        console.log("答案(作弊用):", secretCode.join(''));
+    }
+
+    function generateSecretCode() {
+        const numbers = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        // Fisher-Yates Shuffle
+        for (let i = numbers.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [numbers[i], numbers[j]] = [numbers[j], numbers[i]];
+        }
+        return numbers.slice(0, 4);
+    }
+
+    // --- 核心邏輯 ---
+    
+    // 計算兩個陣列的 A 和 B (通用函數)
+    function calculateAB(guessArr, targetArr) {
+        let A = 0;
+        let B = 0;
+        for (let i = 0; i < 4; i++) {
+            if (guessArr[i] === targetArr[i]) {
+                A++;
+            } else if (targetArr.includes(guessArr[i])) {
+                B++;
+            }
+        }
+        return { A, B };
+    }
+
+    function handleGuess() {
+        if (isGameOver) return;
+
+        const val = guessInput.value;
+        msgArea.textContent = '';
+
+        // 驗證輸入
+        if (!/^\d{4}$/.test(val)) {
+            msgArea.textContent = '請輸入 4 個數字 (0-9)';
+            return;
+        }
+        const inputArr = val.split('').map(Number);
+        const uniqueSet = new Set(inputArr);
+        if (uniqueSet.size !== 4) {
+            msgArea.textContent = '數字不能重複喔！';
+            return;
+        }
+
+        // 1. 算出真實結果
+        const result = calculateAB(inputArr, secretCode);
+
+        // 2. 更新歷史紀錄
+        addHistoryItem(val, result.A, result.B);
+        guessInput.value = '';
+        guessInput.focus();
+
+        // 3. 【AI 關鍵步驟】 根據結果過濾候選名單
+        filterCandidates(inputArr, result.A, result.B);
+        updateAIUI();
+
+        // 4. 判斷勝負
+        if (result.A === 4) {
+            gameWin();
+        }
+    }
+
+    // --- AI 分析邏輯 ---
+    function filterCandidates(guessArr, actualA, actualB) {
+        // 從目前的候選名單中，只保留那些「如果它是答案，猜測結果也會是一樣」的組合
+        currentCandidates = currentCandidates.filter(candidate => {
+            const testResult = calculateAB(guessArr, candidate);
+            return testResult.A === actualA && testResult.B === actualB;
+        });
+    }
+
+    function updateAIUI() {
+        // 更新數字
+        possibilityCountDisplay.textContent = currentCandidates.length;
+
+        // 更新列表 (只顯示前 10 個)
+        candidateListDisplay.innerHTML = '';
+        const showCount = Math.min(currentCandidates.length, 10);
+        
+        for(let i=0; i<showCount; i++) {
+            const numStr = currentCandidates[i].join('');
+            const li = document.createElement('li');
+            li.className = 'candidate-item';
+            li.textContent = numStr;
+            
+            // 點擊功能：直接把數字填入輸入框
+            li.onclick = () => {
+                if(!isGameOver) {
+                    guessInput.value = numStr;
+                    guessInput.focus();
+                }
+            };
+            candidateListDisplay.appendChild(li);
+        }
+
+        if (currentCandidates.length === 0 && !isGameOver) {
+             // 理論上不可能發生，除非程式邏輯有誤
+            const li = document.createElement('li');
+            li.textContent = "無符合組合 (邏輯異常)";
+            candidateListDisplay.appendChild(li);
+        }
+    }
+
+    // --- 介面輔助 ---
+    function addHistoryItem(guess, a, b) {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        const badgeClass = (a === 4) ? 'badge win' : 'badge';
+        div.innerHTML = `<span>${guess}</span><span class="${badgeClass}">${a}A${b}B</span>`;
+        historyList.prepend(div);
+    }
+
+    function gameWin() {
+        isGameOver = true;
+        msgArea.style.color = '#2ecc71';
+        msgArea.textContent = '恭喜你猜對了！🎉';
+        guessInput.disabled = true;
+        submitBtn.disabled = true;
+        restartBtn.style.display = 'block';
+    }
+
+    // 事件監聽
+    submitBtn.addEventListener('click', handleGuess);
+    restartBtn.addEventListener('click', initGame);
+    guessInput.addEventListener('keypress', function (e) {
+        if (e.key === 'Enter') handleGuess();
+    });
+
+    // 啟動
+    initGame();
+
+</script>
+
+</body>
+</html>
